@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f2f5f9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="美股ETF速览">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>美股ETF速览</title>
+<style>
+  :root{
+    --blue:#2f6bde; --navy:#12233f; --ink:#1a2433; --muted:#8a94a4;
+    --up:#e0342b; --down:#0a9b62; --line:#eef1f6; --card:#fff;
+    --bg:#f2f5f9;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;
+    padding:0 0 40px;line-height:1.5}
+  .wrap{max-width:520px;margin:0 auto;padding:0 14px}
+
+  /* 数据状态条 */
+  .databar{display:none;margin:10px 0 0;padding:9px 12px;border-radius:9px;font-size:11.5px;line-height:1.5}
+  .databar.show{display:block}
+  .databar.ok{background:#e8f6ee;color:#187a4c}
+  .databar.warn{background:#fff5e3;color:#a06a12}
+  .databar.offline{background:#fdeaea;color:#b2302a}
+  .databar button{margin-left:8px;border:0;background:rgba(0,0,0,.06);color:inherit;
+    padding:3px 9px;border-radius:6px;font-size:11px;cursor:pointer;font-weight:600}
+
+  /* 标题 */
+  .title{margin:18px 2px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .title .d{font-size:30px;font-weight:800;color:var(--blue);letter-spacing:-1px;line-height:1}
+  .title .bar{font-size:26px;font-weight:300;color:#c6cfdb}
+  .title .t{font-size:26px;font-weight:800;color:var(--navy);letter-spacing:-.5px}
+  .title .wd{margin-left:auto;font-size:11px;color:var(--blue);border:1px solid #b8cdf5;
+    border-radius:20px;padding:3px 11px;font-weight:600;background:#fff}
+
+  .subtitle{margin:-6px 2px 12px;font-size:11.5px;color:var(--muted)}
+
+  /* 分组卡片 */
+  .card{background:var(--card);border-radius:13px;margin-top:13px;overflow:hidden;
+    box-shadow:0 1px 4px rgba(20,40,80,.05)}
+  .chead{display:flex;align-items:baseline;justify-content:space-between;
+    padding:13px 13px 9px;gap:8px}
+  .chead .gname{font-size:17px;font-weight:800;color:var(--navy)}
+  .chead .gtip{font-size:11px;color:var(--muted);text-align:right;flex:1}
+
+  /* 横向滚动表格 */
+  .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tscroll::-webkit-scrollbar{height:0}
+  table{border-collapse:collapse;width:100%;min-width:470px;font-size:11.5px;
+    font-variant-numeric:tabular-nums}
+  thead th{font-size:10px;color:var(--muted);font-weight:600;text-align:right;
+    padding:7px 5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  thead th:first-child,tbody td:first-child{text-align:left;padding-left:12px;position:sticky;left:0;background:var(--card);z-index:2}
+  thead th:nth-child(2),tbody td:nth-child(2){text-align:left}
+  tbody td{padding:9px 5px;border-bottom:1px solid #f5f7fa;text-align:right;white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  .fname{font-weight:700;color:var(--blue);font-size:13.5px}
+  .fcode{color:var(--muted);font-size:11.5px}
+  .val{color:#405066}
+  .up{color:var(--up);font-weight:700}
+  .down{color:var(--down);font-weight:700}
+  .prem{color:var(--up);font-weight:700}
+  .fee{color:#5c6a7d}
+  /* 限额标签 */
+  .lim{font-weight:700;font-size:11.5px}
+  .lim.pause{color:#c0392b}
+  .lim.limit{color:#d9820b}
+  .lim.open{color:var(--down)}
+  .lim.none{color:#aab2bf;font-weight:400}
+  .lim small{display:block;font-size:9.5px;font-weight:400;color:var(--muted)}
+
+  .swipe-hint{font-size:10px;color:#b3bcc8;text-align:center;padding:6px 0 9px}
+
+  footer{margin:16px 2px 0;font-size:10.5px;color:var(--muted);line-height:1.7}
+  footer b{color:#5b6573}
+  .fbox{background:#fff;border-radius:10px;padding:11px 13px;margin-top:11px}
+  .gen{text-align:center;margin-top:9px;font-size:10px;color:#a5aebc}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="databar" id="dataBar"></div>
+  <div class="title">
+    <span class="d" id="dDate">--</span>
+    <span class="bar">|</span>
+    <span class="t">美股ETF速览</span>
+    <span class="wd" id="wd">--</span>
+  </div>
+  <div class="subtitle" id="subtitle">美股宽基ETF · 规模 / 成交 / 溢价 / 限额一屏速览</div>
+  <div id="cards"></div>
+  <footer>
+    <div class="fbox">
+      <b>口径</b>：规模、成交额来自行情；1年涨跌=近1年场内价格涨幅；
+      参考溢价=(场内价−基金净值)/净值，反映QDII净值滞后带来的溢价；
+      年费率=管理费+托管费；<b>年化误差</b>为基金定期报告披露的年跟踪误差（静态，季度核查）。
+      <b>每日限额</b>=对应场外联接基金的单日申购上限（「暂停」即暂停申购，「无场外联接」表示仅有场内ETF，无对应场外基金）。
+      数据来源：腾讯行情 + 天天基金。<br>
+      仅供信息参考，<b>不构成投资建议</b>。QDII 溢价波动大，追高需谨慎。
+    </div>
+    <div class="gen" id="gen"></div>
+  </footer>
+</div>
+
+<script>
+let D = {"generated_at":"2026-12-05 12:23 (北京时间)","date":"12.05","weekday":"周六","trade_date":"2026-12-03","source":"腾讯行情 + 天天基金","groups":{"ndx":"纳指100","spx":"标普500","ndxt":"纳指科技"},"group_tips":{"ndx":"参考溢价均处于高位","spx":"参考溢价相对温和","ndxt":"参考溢价显著偏高"},"rf_note":"年化误差=基金定期报告披露的年跟踪误差（静态，季度核查）；限额=场外联接基金单日申购上限","items":[{"code":"159941","short":"广发","company":"广发","group":"ndx","price":1.575,"amount":9.49,"scale":350.53,"y1":7.95,"tracking":1.01,"premium":14.33,"fee":1.0,"limit_status":"限大额","limit":5,"link":"270042","link_name":"广发纳斯达克100ETF联接人民币(QDII)A","nav_date":"2026-12-03"},{"code":"513100","short":"国泰","company":"国泰","group":"ndx","price":2.137,"amount":3.42,"scale":197.66,"y1":8.86,"tracking":0.99,"premium":15.91,"fee":0.8,"limit_status":"暂停申购","limit":100,"link":"160213","link_name":"国泰纳斯达克100指数","nav_date":"2026-12-03"},{"code":"513300","short":"华夏","company":"华夏","group":"ndx","price":2.602,"amount":3.44,"scale":139.14,"y1":8.15,"tracking":2.17,"premium":13.74,"fee":0.8,"limit_status":"暂停申购","limit":100,"link":"015299","link_name":"华夏纳斯达克100ETF发起式联接(QDII)A","nav_date":"2026-12-03"},{"code":"159501","short":"嘉实","company":"嘉实","group":"ndx","price":2.019,"amount":1.28,"scale":133.68,"y1":10.75,"tracking":1.0,"premium":16.56,"fee":0.6,"limit_status":"暂停申购","limit":100,"link":"016532","link_name":"嘉实纳斯达克100ETF发起联接(QDII)A人民币","nav_date":"2026-12-03"},{"code":"159632","short":"华安","company":"华安","group":"ndx","price":2.373,"amount":3.4,"scale":118.08,"y1":8.7,"tracking":1.03,"premium":13.29,"fee":0.8,"limit_status":"暂停申购","limit":5,"link":"040046","link_name":"华安纳斯达克100ETF联接(QDII)A","nav_date":"2026-12-03"},{"code":"159659","short":"招商","company":"招商","group":"ndx","price":2.286,"amount":1.34,"scale":102.74,"y1":10.12,"tracking":1.06,"premium":14.66,"fee":0.65,"limit_status":"暂停申购","limit":10,"link":"019547","link_name":"招商纳斯达克100ETF发起式联接(QDII)A","nav_date":"2026-12-03"},{"code":"159513","short":"大成","company":"大成","group":"ndx","price":1.723,"amount":3.48,"scale":82.47,"y1":7.02,"tracking":1.01,"premium":12.32,"fee":1.0,"limit_status":"限大额","limit":5,"link":"000834","link_name":"大成纳斯达克100ETF联接(QDII)A","nav_date":"2026-12-03"},{"code":"513110","short":"华泰","company":"华泰柏瑞","group":"ndx","price":2.38,"amount":2.73,"scale":52.06,"y1":7.55,"tracking":1.02,"premium":12.42,"fee":1.0,"limit_status":"限大额","limit":5,"link":"019524","link_name":"华泰柏瑞纳斯达克100ETF发起式联接(QDII)A","nav_date":"2026-12-03"},{"code":"159696","short":"易方达","company":"易方达","group":"ndx","price":2.005,"amount":0.52,"scale":57.05,"y1":11.57,"tracking":0.99,"premium":16.74,"fee":0.6,"limit_status":"暂停申购","limit":10,"link":"161130","link_name":"易方达纳斯达克100ETF联接(QDII-LOF)A(人民币)","nav_date":"2026-12-03"},{"code":"159660","short":"汇添富","company":"汇添富","group":"ndx","price":2.291,"amount":1.33,"scale":57.74,"y1":1.96,"tracking":1.02,"premium":13.71,"fee":0.65,"limit_status":"暂停申购","limit":10,"link":"018966","link_name":"汇添富纳斯达克100ETF发起式联接(QDII)人民币A","nav_date":"2026-12-03"},{"code":"513390","short":"博时","company":"博时","group":"ndx","price":2.355,"amount":1.14,"scale":50.48,"y1":7.98,"tracking":1.05,"premium":13.8,"fee":0.65,"limit_status":"暂停申购","limit":null,"link":"016055","link_name":"博时纳斯达克100ETF发起式联接(QDII)A人民币","nav_date":"2026-12-03"},{"code":"513870","short":"富国","company":"富国","group":"ndx","price":2.005,"amount":0.82,"scale":28.9,"y1":9.38,"tracking":0.98,"premium":14.17,"fee":0.6,"limit_status":"无场外联接","limit":null,"link":null,"link_name":null,"nav_date":"2026-12-03"},{"code":"513500","short":"博时","company":"博时","group":"spx","price":2.56,"amount":1.79,"scale":251.81,"y1":4.45,"tracking":1.08,"premium":9.03,"fee":0.8,"limit_status":"暂停申购","limit":null,"link":"018738","link_name":"博时标普500ETF联接E(人民币)","nav_date":"2026-12-03"},{"code":"513650","short":"南方","company":"南方","group":"spx","price":1.917,"amount":4.23,"scale":87.11,"y1":4.35,"tracking":1.03,"premium":7.12,"fee":0.75,"limit_status":"无场外联接","limit":null,"link":null,"link_name":null,"nav_date":"2026-12-03"},{"code":"159655","short":"华夏","company":"华夏","group":"spx","price":1.923,"amount":2.57,"scale":41.71,"y1":4.0,"tracking":2.15,"premium":7.01,"fee":0.75,"limit_status":"暂停申购","limit":100,"link":"018064","link_name":"华夏标普500ETF发起式联接(QDII)A(人民币)","nav_date":"2026-12-03"},{"code":"159612","short":"国泰","company":"国泰","group":"spx","price":1.987,"amount":0.32,"scale":9.78,"y1":3.71,"tracking":1.01,"premium":7.89,"fee":0.75,"limit_status":"暂停申购","limit":10000,"link":"017028","link_name":"国泰标普500ETF发起联接(QDII)A人民币","nav_date":"2026-12-03"},{"code":"159509","short":"景顺","company":"景顺长城","group":"ndxt","price":2.687,"amount":9.31,"scale":160.83,"y1":14.44,"tracking":1.34,"premium":33.44,"fee":1.0,"limit_status":"暂停申购","limit":100,"link":"017091","link_name":"景顺长城纳斯达克科技ETF联接(QDII)A人民币","nav_date":"2026-12-03"}]};
+
+const sgn = n => (n==null?'—':(n>0?'+':'')+Number(n).toFixed(2)+'%');
+const num = n => (n==null?'—':Number(n).toFixed(2));
+const cls = n => n>0?'up':(n<0?'down':'val');
+
+function limitCell(x){
+  const st=x.limit_status||'—';
+  const tip=x.link?` title="场外联接 ${x.link} ${x.link_name||''}"`:'';
+  if(x.link==null) return `<span class="lim none">无场外联接</span>`;
+  if(st==='暂停申购') return `<span class="lim pause"${tip}>暂停</span>`;
+  if(x.limit!=null) return `<span class="lim limit"${tip}>限${x.limit}元</span>`;
+  return `<span class="lim open"${tip}>开放</span>`;
+}
+
+function render(){
+  document.getElementById('dDate').textContent = D.date;
+  document.getElementById('wd').textContent = D.weekday;
+  document.getElementById('gen').textContent = `更新于 ${D.generated_at} · 数据日 ${D.trade_date}`;
+  const order=['ndx','spx','ndxt'];
+  document.getElementById('cards').innerHTML = order.map(g=>{
+    const list=(D.items||[]).filter(x=>x.group===g);
+    if(!list.length) return '';
+    let rows=list.map(x=>`<tr>
+      <td class="fname">${x.short}</td>
+      <td class="fcode">${x.code}</td>
+      <td>${limitCell(x)}</td>
+      <td class="val">${num(x.scale)}</td>
+      <td class="val">${num(x.amount)}</td>
+      <td class="${cls(x.y1)}">${sgn(x.y1)}</td>
+      <td class="prem">${x.premium==null?'—':(x.premium>0?'+':'')+Number(x.premium).toFixed(2)+'%'}</td>
+      <td class="fee">${x.fee==null?'—':Number(x.fee).toFixed(2)+'%'}</td>
+      <td class="val">${x.tracking==null?'—':Number(x.tracking).toFixed(2)+'%'}</td>
+    </tr>`).join('');
+    return `<div class="card">
+      <div class="chead"><span class="gname">${D.groups[g]}</span>
+        <span class="gtip">${D.group_tips[g]||''}</span></div>
+      <div class="tscroll"><table>
+        <thead><tr>
+          <th>基金</th><th>代码</th><th>每日限额</th><th>规模/亿</th><th>成交额/亿</th>
+          <th>1年涨跌</th><th>参考溢价</th><th>年费率</th><th>年化误差</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      <div class="swipe-hint">← 左右滑动查看完整表格 →</div>
+    </div>`;
+  }).join('');
+}
+
+function showBar(c,h){const e=document.getElementById('dataBar');e.className='databar show '+c;e.innerHTML=h;}
+function hideBar(){document.getElementById('dataBar').className='databar';}
+function parseGen(s){const m=/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]):null;}
+function hoursSince(s){const g=parseGen(s);return g?Math.max(0,Math.round((Date.now()-g.getTime())/3600000)):null;}
+async function refresh(manual){
+  try{
+    const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    if(!j||!j.items||!j.items.length)throw new Error('数据格式异常');
+    D=j; render();
+    const h=hoursSince(D.generated_at);
+    if(manual) showBar('ok','✓ 已拉取最新数据 · 数据日 <b>'+D.trade_date+'</b>');
+    else if(h!==null&&h>36) showBar('warn','⚠ 数据生成于 '+D.generated_at+'（约 '+h+' 小时前），自动更新可能延迟。<button onclick="manualRefresh()">重新加载</button>');
+    else hideBar();
+  }catch(e){
+    showBar('offline','⚠ 连不上数据服务，当前显示内嵌离线缓存。<button onclick="manualRefresh()">重试</button>');
+  }
+}
+function manualRefresh(){refresh(true);}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false);});
+render();
+refresh();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+</script>
+</body>
+</html>
